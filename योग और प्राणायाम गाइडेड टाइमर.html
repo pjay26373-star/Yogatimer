@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>योग और प्राणायाम गाइडेड टाइमर</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans Devanagari"', 'sans-serif'],
+                    },
+                    colors: {
+                        saffron: {
+                            50: '#fffbeb',
+                            100: '#fef3c7',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                            700: '#b45309',
+                        },
+                        forest: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            700: '#15803d',
+                            800: '#166534',
+                            900: '#14532d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Noto Sans Devanagari', sans-serif;
+            background-color: #faf8f5;
+            color: #1c1917;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* स्मूथ प्रोग्रेस रिंग ट्रांज़िशन */
+        .progress-ring__circle {
+            transition: stroke-dashoffset 0.35s linear;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
+        /* कस्टम स्क्रॉलबार */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f5f5f4;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #d6d3d1;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-amber-200">
+
+    <!-- शीर्ष नेविगेशन बार (Header) -->
+    <header class="bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="bg-white/20 p-2 rounded-xl backdrop-blur-sm">
+                    <!-- कमल / योग प्रतीक SVG -->
+                    <svg class="w-6 h-6 text-amber-100" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold leading-tight">योग एवं प्राणायाम साथी</h1>
+                    <p class="text-xs text-amber-100 opacity-90">बोलकर मार्गदर्शन करने वाला टाइमर</p>
+                </div>
+            </div>
+
+            <!-- आवाज़ और टैब कंट्रोल -->
+            <div class="flex items-center gap-2">
+                <button id="muteToggleBtn" onclick="toggleMute()" title="आवाज़ चालू/बंद करें" class="p-2.5 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition flex items-center gap-1.5 text-sm font-medium">
+                    <span id="muteIcon">🔊</span>
+                    <span class="hidden sm:inline" id="muteText">आवाज़ चालू</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- नेविगेशन टैब्स -->
+        <div class="max-w-3xl mx-auto px-4 pb-2 flex gap-2">
+            <button id="tabTimerBtn" onclick="switchTab('timer')" class="flex-1 py-2 px-3 rounded-xl font-semibold text-sm transition bg-white text-amber-800 shadow-sm">
+                ⏱️ अभ्यास टाइमर
+            </button>
+            <button id="tabSettingsBtn" onclick="switchTab('settings')" class="flex-1 py-2 px-3 rounded-xl font-semibold text-sm transition bg-amber-800/40 text-white hover:bg-amber-800/60">
+                ⚙️ समय और अभ्यास बदलें
+            </button>
+        </div>
+    </header>
+
+    <!-- नोटिफिकेशन / संदेश बैनर (alert() के स्थान पर) -->
+    <div id="toastBanner" class="fixed top-28 left-1/2 -translate-x-1/2 z-50 hidden max-w-md w-[92%] bg-stone-900 text-white px-4 py-3 rounded-2xl shadow-xl border border-stone-700 flex items-center justify-between gap-3 transition-all">
+        <span id="toastMessage" class="text-sm font-medium leading-snug">संदेश</span>
+        <button onclick="hideToast()" class="text-stone-400 hover:text-white text-lg font-bold px-1">&times;</button>
+    </div>
+
+    <!-- मुख्य सामग्री क्षेत्र (Main Content) -->
+    <main class="flex-grow max-w-3xl w-full mx-auto px-4 py-5">
+
+        <!-- ==================== 1. टाइमर व्यू (Timer View) ==================== -->
+        <section id="timerSection" class="space-y-5">
+
+            <!-- कुल सत्र प्रगति बार (Overall Session Progress) -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-stone-200/80">
+                <div class="flex justify-between items-center text-xs sm:text-sm font-semibold text-stone-600 mb-2">
+                    <span>कुल सत्र प्रगति (<span id="currentStepLabel">1</span> / <span id="totalStepsLabel">7</span>)</span>
+                    <span>कुल शेष समय: <strong id="totalRemainingDisplay" class="text-amber-700">30:00</strong></span>
+                </div>
+                <div class="w-full bg-stone-200 rounded-full h-2.5 overflow-hidden">
+                    <div id="overallProgressBar" class="bg-gradient-to-r from-emerald-600 to-amber-500 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- मुख्य टाइमर कार्ड -->
+            <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-md border border-amber-100 text-center relative overflow-hidden">
+                <!-- स्थिति बैज -->
+                <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold mb-3" id="statusBadge">
+                    <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    <span id="statusText">शुरू करने के लिए तैयार</span>
+                </div>
+
+                <!-- वर्तमान अभ्यास का नाम -->
+                <h2 id="activeExerciseName" class="text-2xl sm:text-4xl font-extrabold text-stone-900 mb-1 tracking-tight">
+                    सूक्ष्म व्यायाम
+                </h2>
+                <p id="activeExercisePromptPreview" class="text-xs sm:text-sm text-stone-500 max-w-md mx-auto mb-5 line-clamp-2">
+                    "अब सूक्ष्म व्यायाम शुरू हो रहा है। इसे 5 मिनट तक करें।"
+                </p>
+
+                <!-- गोलाकार टाइमर रिंग (Circular Timer) -->
+                <div class="relative w-56 h-56 sm:w-64 sm:h-64 mx-auto my-2 flex items-center justify-center">
+                    <svg class="w-full h-full" viewBox="0 0 220 220">
+                        <!-- बैकग्राउंड रिंग -->
+                        <circle class="text-stone-100" stroke-width="14" stroke="currentColor" fill="transparent" r="96" cx="110" cy="110" />
+                        <!-- प्रगति रिंग -->
+                        <circle id="progressRing" class="progress-ring__circle text-amber-500" stroke-width="14" stroke-linecap="round" stroke="currentColor" fill="transparent" r="96" cx="110" cy="110" />
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center">
+                        <span id="timeDisplay" class="text-5xl sm:text-6xl font-extrabold text-stone-800 tabular-nums tracking-tight">
+                            05:00
+                        </span>
+                        <span id="exerciseDurationSub" class="text-xs font-semibold text-stone-400 mt-1">
+                            निर्धारित: 5 मिनट
+                        </span>
+                    </div>
+                </div>
+
+                <!-- अगला अभ्यास पूर्वावलोकन (Next Exercise Box) -->
+                <div class="mt-5 bg-amber-50/80 border border-amber-200/70 rounded-2xl p-3.5 flex items-center justify-between text-left">
+                    <div>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-amber-700 block">इसके बाद अगला अभ्यास</span>
+                        <span id="nextExerciseName" class="text-base sm:text-lg font-bold text-stone-800">सूर्य नमस्कार</span>
+                    </div>
+                    <span id="nextExerciseDuration" class="bg-white text-amber-800 font-bold text-xs sm:text-sm px-3 py-1.5 rounded-xl border border-amber-200 shadow-sm">
+                        10 मिनट
+                    </span>
+                </div>
+
+                <!-- मुख्य नियंत्रण बटन (Controls) -->
+                <div class="mt-6 grid grid-cols-4 gap-2.5 sm:gap-3">
+                    <button onclick="prevExercise()" class="col-span-1 py-3.5 px-2 rounded-2xl bg-stone-100 hover:bg-stone-200 active:scale-95 text-stone-700 font-bold text-sm flex flex-col items-center justify-center gap-1 transition">
+                        <span class="text-lg">⏮️</span>
+                        <span class="text-xs">पिछला</span>
+                    </button>
+
+                    <button id="startPauseBtn" onclick="toggleStartPause()" class="col-span-2 py-3.5 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-green-700 hover:from-emerald-700 hover:to-green-800 active:scale-95 text-white font-extrabold text-base sm:text-lg shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 transition">
+                        <span id="startPauseIcon">▶️</span>
+                        <span id="startPauseText">शुरू करें</span>
+                    </button>
+
+                    <button onclick="nextExercise()" class="col-span-1 py-3.5 px-2 rounded-2xl bg-stone-100 hover:bg-stone-200 active:scale-95 text-stone-700 font-bold text-sm flex flex-col items-center justify-center gap-1 transition">
+                        <span class="text-lg">⏭️</span>
+                        <span class="text-xs">अगला</span>
+                    </button>
+                </div>
+
+                <!-- निचले सहायक बटन: रीसेट और आवाज़ जांचें -->
+                <div class="mt-4 pt-4 border-t border-stone-100 flex flex-wrap items-center justify-center gap-3">
+                    <button onclick="resetFullSession()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-stone-600 bg-stone-100 hover:bg-stone-200 active:scale-95 transition">
+                        🔄 पूरा रीसेट करें
+                    </button>
+                    <button onclick="testHindiVoice()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-amber-800 bg-amber-100 hover:bg-amber-200 active:scale-95 transition">
+                        🗣️ आवाज़ जांचें (टेस्ट)
+                    </button>
+                </div>
+            </div>
+
+            <!-- आज की अभ्यास सूची (Interactive Playlist) -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-stone-200/80">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="font-bold text-stone-800 text-base sm:text-lg">📋 आज का अभ्यास क्रम</h3>
+                    <span id="playlistTotalTimeBadge" class="text-xs font-bold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-lg">कुल 30 मिनट</span>
+                </div>
+                <div id="playlistContainer" class="space-y-2">
+                    <!-- JavaScript द्वारा सूची भरी जाएगी -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== 2. सेटिंग्स और कस्टमाइज़ेशन व्यू (Settings View) ==================== -->
+        <section id="settingsSection" class="hidden space-y-5">
+
+            <!-- नया अभ्यास जोड़ने का फॉर्म -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-amber-200">
+                <h2 class="text-lg sm:text-xl font-extrabold text-stone-800 mb-1">➕ नया अभ्यास / प्राणायाम जोड़ें</h2>
+                <p class="text-xs sm:text-sm text-stone-500 mb-4">जो भी आप यहां लिखेंगे, समय आने पर ऐप वही बोलकर आपको बताएगा।</p>
+
+                <form id="addExerciseForm" onsubmit="handleAddExercise(event)" class="space-y-3.5">
+                    <div>
+                        <label class="block text-xs font-bold text-stone-700 mb-1">अभ्यास या प्राणायाम का नाम *</label>
+                        <input type="text" id="newExName" required placeholder="जैसे: उज्जायी प्राणायाम या भुजंगासन" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-sm font-medium">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-stone-700 mb-1">मिनट (Minutes)</label>
+                            <input type="number" id="newExMin" min="0" max="120" value="2" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-sm font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-stone-700 mb-1">सेकंड (Seconds)</label>
+                            <input type="number" id="newExSec" min="0" max="59" value="0" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-sm font-bold">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-stone-700 mb-1">बोलने वाला संदेश (वैकल्पिक - खाली छोड़ने पर ऐप खुद बोलेगा)</label>
+                        <input type="text" id="newExSpeech" placeholder="जैसे: अब 2 मिनट तक उज्जायी प्राणायाम करें, गहरी सांस लें।" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none text-sm">
+                    </div>
+
+                    <button type="submit" class="w-full py-3 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 active:scale-[0.99] text-white font-bold text-sm sm:text-base shadow-md transition">
+                        ✅ सूची में जोड़ें
+                    </button>
+                </form>
+            </div>
+
+            <!-- आवाज़ और अलर्ट सेटिंग्स -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-stone-200">
+                <h3 class="text-base sm:text-lg font-extrabold text-stone-800 mb-3">🔊 आवाज़ और चेतावनी सेटिंग्स</h3>
+                <div class="space-y-3">
+                    <label class="flex items-center justify-between p-3 rounded-xl bg-stone-50 border border-stone-200 cursor-pointer">
+                        <div>
+                            <span class="font-bold text-sm text-stone-800 block">10 सेकंड पहले चेतावनी दें</span>
+                            <span class="text-xs text-stone-500">अभ्यास खत्म होने से 10 सेकंड पहले "अगले अभ्यास के लिए तैयार रहें" बोलेगा</span>
+                        </div>
+                        <input type="checkbox" id="tenSecWarningToggle" onchange="savePreferences()" checked class="w-5 h-5 accent-amber-600 rounded">
+                    </label>
+
+                    <label class="flex items-center justify-between p-3 rounded-xl bg-stone-50 border border-stone-200 cursor-pointer">
+                        <div>
+                            <span class="font-bold text-sm text-stone-800 block">आधे समय पर सूचना दें (Halfway Alert)</span>
+                            <span class="text-xs text-stone-500">अभ्यास का आधा समय पूरा होने पर घंटी और आवाज़ से बताएगा</span>
+                        </div>
+                        <input type="checkbox" id="halfwayAlertToggle" onchange="savePreferences()" class="w-5 h-5 accent-amber-600 rounded">
+                    </label>
+                </div>
+            </div>
+
+            <!-- मौजूदा अभ्यासों को संपादित करें (Edit / Reorder / Delete) -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-stone-200">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h3 class="text-base sm:text-lg font-extrabold text-stone-800">✏️ अभ्यासों का समय और क्रम बदलें</h3>
+                        <p class="text-xs text-stone-500">तीर (↑ ↓) से क्रम बदलें या समय संपादित करें</p>
+                    </div>
+                    <button onclick="resetToDefaultRoutine()" class="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold transition">
+                        ↺ डिफ़ॉल्ट 30 मिनट रूटीन वापस लाएं
+                    </button>
+                </div>
+
+                <div id="settingsListContainer" class="space-y-3">
+                    <!-- JavaScript द्वारा संपादन कार्ड लोड होंगे -->
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- फुटर -->
+    <footer class="text-center py-4 px-4 text-xs text-stone-500 border-t border-stone-200/70 bg-white/60">
+        नियमित योग और प्राणायाम स्वस्थ जीवन की कुंजी है • अभ्यास के दौरान स्क्रीन चालू रखने की सुविधा सक्रिय
+    </footer>
+
+    <!-- संपादन मोडल (Edit Modal) -->
+    <div id="editModal" class="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-stone-200">
+            <h3 class="text-lg font-extrabold text-stone-800 mb-4">✏️ अभ्यास संपादित करें</h3>
+            <input type="hidden" id="editExIndex">
+            <div class="space-y-3.5">
+                <div>
+                    <label class="block text-xs font-bold text-stone-700 mb-1">अभ्यास का नाम</label>
+                    <input type="text" id="editExName" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-amber-500 outline-none text-sm font-semibold">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-stone-700 mb-1">मिनट</label>
+                        <input type="number" id="editExMin" min="0" max="120" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-amber-500 outline-none text-sm font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-stone-700 mb-1">सेकंड</label>
+                        <input type="number" id="editExSec" min="0" max="59" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-amber-500 outline-none text-sm font-bold">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-stone-700 mb-1">बोलने वाला संदेश (कस्टम आवाज़ निर्देश)</label>
+                    <textarea id="editExSpeech" rows="2" placeholder="खाली छोड़ने पर ऐप स्वतः अभ्यास का नाम और समय बोलेगा" class="w-full px-3.5 py-2 rounded-xl border border-stone-300 focus:border-amber-500 outline-none text-sm"></textarea>
+                </div>
+            </div>
+            <div class="mt-5 flex gap-2.5 justify-end">
+                <button onclick="closeEditModal()" class="px-4 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-sm">रद्द करें</button>
+                <button onclick="saveEditedExercise()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md">सहेजें (Save)</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== डिफ़ॉल्ट 30 मिनट का योग और प्राणायाम रूटीन ====================
+        const DEFAULT_ROUTINE = [
+            {
+                id: 'ex-1',
+                name: 'सूक्ष्म व्यायाम',
+                duration: 300, // 5 मिनट
+                customSpeech: ''
+            },
+            {
+                id: 'ex-2',
+                name: 'सूर्य नमस्कार',
+                duration: 600, // 10 मिनट
+                customSpeech: ''
+            },
+            {
+                id: 'ex-3',
+                name: 'भस्त्रिका प्राणायाम',
+                duration: 120, // 2 मिनट
+                customSpeech: ''
+            },
+            {
+                id: 'ex-4',
+                name: 'कपालभाति प्राणायाम',
+                duration: 120, // 2 मिनट
+                customSpeech: ''
+            },
+            {
+                id: 'ex-5',
+                name: 'अनुलोम-विलोम प्राणायाम',
+                duration: 300, // 5 मिनट
+                customSpeech: ''
+            },
+            {
+                id: 'ex-6',
+                name: 'भ्रामरी प्राणायाम',
+                duration: 180, // 3 मिनट
+                customSpeech: ''
+            },
+            {
+                id: 'ex-7',
+                name: 'ध्यान और विश्राम',
+                duration: 180, // 3 मिनट
+                customSpeech: 'अब शांत होकर बैठ जाएं और 3 मिनट तक ध्यान और विश्राम करें।'
+            }
+        ];
+
+        // ==================== ऐप स्टेट (State) ====================
+        let exercises = [];
+        let currentIndex = 0;
+        let remainingSeconds = 300;
+        let isRunning = false;
+        let isMuted = false;
+        let timerInterval = null;
+        let wakeLock = null;
+        let preferences = {
+            tenSecWarning: true,
+            halfwayAlert: false
+        };
+
+        // गोलाकार प्रोग्रेस रिंग सेटअप
+        const ring = document.getElementById('progressRing');
+        const radius = ring.r.baseVal.value;
+        const circumference = radius * 2 * Math.PI;
+        ring.style.strokeDasharray = `${circumference} ${circumference}`;
+        ring.style.strokeDashoffset = 0;
+
+        // ==================== प्रारंभिक लोड (Initialization) ====================
+        window.onload = function () {
+            loadFromStorage();
+            if (exercises.length === 0) {
+                exercises = JSON.parse(JSON.stringify(DEFAULT_ROUTINE));
+            }
+            currentIndex = 0;
+            remainingSeconds = exercises[0].duration;
+
+            // ब्राउज़र की आवाज़ें पहले से लोड करें
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.getVoices();
+                window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+            }
+
+            renderAll();
+        };
+
+        // ==================== लोकल स्टोरेज प्रबंधन ====================
+        function loadFromStorage() {
+            try {
+                const savedExercises = localStorage.getItem('hindi_yoga_routine_v1');
+                const savedPrefs = localStorage.getItem('hindi_yoga_prefs_v1');
+                if (savedExercises) {
+                    const parsed = JSON.parse(savedExercises);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        exercises = parsed;
+                    }
+                }
+                if (savedPrefs) {
+                    preferences = { ...preferences, ...JSON.parse(savedPrefs) };
+                }
+            } catch (e) {
+                console.error('डेटा लोड करने में त्रुटि:', e);
+            }
+            document.getElementById('tenSecWarningToggle').checked = preferences.tenSecWarning;
+            document.getElementById('halfwayAlertToggle').checked = preferences.halfwayAlert;
+        }
+
+        function saveToStorage() {
+            try {
+                localStorage.setItem('hindi_yoga_routine_v1', JSON.stringify(exercises));
+            } catch (e) {
+                console.error('डेटा सहेजने में त्रुटि:', e);
+            }
+        }
+
+        function savePreferences() {
+            preferences.tenSecWarning = document.getElementById('tenSecWarningToggle').checked;
+            preferences.halfwayAlert = document.getElementById('halfwayAlertToggle').checked;
+            try {
+                localStorage.setItem('hindi_yoga_prefs_v1', JSON.stringify(preferences));
+            } catch (e) {}
+            showToast('सेटिंग्स सहेज ली गई हैं।');
+        }
+
+        // ==================== वेब ऑडियो घंटी (Soft Meditation Bell) ====================
+        function playChime(type = 'start') {
+            if (isMuted) return;
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+
+                osc.type = 'sine';
+                if (type === 'start') {
+                    osc.frequency.setValueAtTime(528, ctx.currentTime); // शांत 528Hz स्वर
+                } else if (type === 'warn') {
+                    osc.frequency.setValueAtTime(660, ctx.currentTime);
+                } else {
+                    osc.frequency.setValueAtTime(432, ctx.currentTime);
+                }
+
+                gain.gain.setValueAtTime(0.001, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + 0.05);
+                gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.2);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                osc.start();
+                osc.stop(ctx.currentTime + 1.25);
+            } catch (e) {
+                // ऑडियो समर्थित न होने पर अनदेखा करें
+            }
+        }
+
+        // ==================== हिंदी वॉयस गाइडेंस (Text-to-Speech) ====================
+        function speakHindi(text, playBellFirst = true) {
+            if (isMuted) return;
+            if (playBellFirst) {
+                playChime('start');
+            }
+
+            if (!('speechSynthesis' in window)) {
+                return;
+            }
+
+            try {
+                window.speechSynthesis.cancel(); // पिछली चल रही आवाज़ रोकें
+
+                setTimeout(() => {
+                    const utterance = new SpeechSynthesisUtterance(text);
+                    const voices = window.speechSynthesis.getVoices();
+
+                    // हिंदी (hi-IN) आवाज़ खोजें
+                    const hindiVoice = voices.find(v => v.lang === 'hi-IN') ||
+                                       voices.find(v => v.lang.toLowerCase().includes('hi')) ||
+                                       voices.find(v => v.name.toLowerCase().includes('hindi'));
+
+                    if (hindiVoice) {
+                        utterance.voice = hindiVoice;
+                    }
+                    utterance.lang = 'hi-IN';
+                    utterance.rate = 0.92; // स्पष्ट और शांत गति
+                    utterance.pitch = 1.0;
+
+                    window.speechSynthesis.speak(utterance);
+                }, playBellFirst ? 350 : 50);
+            } catch (e) {
+                console.error('वॉयस त्रुटि:', e);
+            }
+        }
+
+        function formatDurationWords(totalSec) {
+            const mins = Math.floor(totalSec / 60);
+            const secs = totalSec % 60;
+            if (mins > 0 && secs > 0) return `${mins} मिनट और ${secs} सेकंड`;
+            if (mins > 0) return `${mins} मिनट`;
+            return `${secs} सेकंड`;
+        }
+
+        function buildAnnouncementText(ex, isFirst = false) {
+            if (ex.customSpeech && ex.customSpeech.trim().length > 0) {
+                return ex.customSpeech.trim();
+            }
+            const durationText = formatDurationWords(ex.duration);
+            if (isFirst) {
+                return `अभ्यास सत्र शुरू हो रहा है। सबसे पहले ${ex.name} करें। इसे ${durationText} तक करना है।`;
+            }
+            return `यह समय पूरा हुआ। अब ${ex.name} शुरू हो रहा है। इसे ${durationText} तक करें।`;
+        }
+
+        function testHindiVoice() {
+            const ex = exercises[currentIndex] || DEFAULT_ROUTINE[0];
+            const sampleText = `नमस्ते! आवाज़ बिल्कुल सही काम कर रही है। उदाहरण के लिए: ${buildAnnouncementText(ex, true)}`;
+            speakHindi(sampleText, true);
+            showToast('🗣️ हिंदी आवाज़ परीक्षण चल रहा है...');
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            const icon = document.getElementById('muteIcon');
+            const text = document.getElementById('muteText');
+            if (isMuted) {
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                icon.textContent = '🔇';
+                text.textContent = 'आवाज़ बंद';
+                showToast('आवाज़ म्यूट कर दी गई है।');
+            } else {
+                icon.textContent = '🔊';
+                text.textContent = 'आवाज़ चालू';
+                showToast('आवाज़ चालू कर दी गई है।');
+            }
+        }
+
+        // ==================== स्क्रीन जागृत रखना (Wake Lock API) ====================
+        async function requestWakeLock() {
+            try {
+                if ('wakeLock' in navigator && !wakeLock) {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                    wakeLock.addEventListener('release', () => {
+                        wakeLock = null;
+                    });
+                }
+            } catch (err) {
+                // कुछ डिवाइस पर समर्थित नहीं हो सकता
+            }
+        }
+
+        function releaseWakeLock() {
+            if (wakeLock) {
+                wakeLock.release().catch(() => {});
+                wakeLock = null;
+            }
+        }
+
+        // ==================== टाइमर नियंत्रण लॉजिक ====================
+        function toggleStartPause() {
+            if (exercises.length === 0) {
+                showToast('कृपया पहले कम से कम एक अभ्यास जोड़ें।');
+                return;
+            }
+
+            if (isRunning) {
+                pauseTimer();
+            } else {
+                startTimer();
+            }
+        }
+
+        function startTimer() {
+            if (isRunning) return;
+            isRunning = true;
+            requestWakeLock();
+
+            const currentEx = exercises[currentIndex];
+            // यदि अभ्यास की शुरुआत है तो बोलकर निर्देश दें
+            if (remainingSeconds === currentEx.duration) {
+                speakHindi(buildAnnouncementText(currentEx, currentIndex === 0), true);
+            } else {
+                speakHindi(`${currentEx.name} फिर से शुरू।`, false);
+            }
+
+            updateTimerControlsUI();
+
+            timerInterval = setInterval(() => {
+                if (remainingSeconds > 1) {
+                    remainingSeconds--;
+
+                    // 10 सेकंड शेष चेतावनी
+                    if (preferences.tenSecWarning && remainingSeconds === 10) {
+                        playChime('warn');
+                        const nextEx = exercises[currentIndex + 1];
+                        if (nextEx) {
+                            speakHindi(`10 सेकंड शेष हैं। इसके बाद ${nextEx.name} के लिए तैयार रहें।`, false);
+                        } else {
+                            speakHindi(`अंतिम 10 सेकंड शेष हैं।`, false);
+                        }
+                    }
+
+                    // आधा समय सूचना
+                    const halfPoint = Math.floor(currentEx.duration / 2);
+                    if (preferences.halfwayAlert && currentEx.duration >= 60 && remainingSeconds === halfPoint) {
+                        playChime('warn');
+                        speakHindi(`आधा समय पूरा हो गया है।`, false);
+                    }
+
+                    updateTimerDisplayOnly();
+                } else {
+                    // वर्तमान अभ्यास समाप्त
+                    handleExerciseComplete();
+                }
+            }, 1000);
+        }
+
+        function pauseTimer() {
+            isRunning = false;
+            clearInterval(timerInterval);
+            timerInterval = null;
+            releaseWakeLock();
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            updateTimerControlsUI();
+        }
+
+        function handleExerciseComplete() {
+            if (currentIndex < exercises.length - 1) {
+                currentIndex++;
+                const nextEx = exercises[currentIndex];
+                remainingSeconds = nextEx.duration;
+                renderAll();
+                speakHindi(buildAnnouncementText(nextEx, false), true);
+            } else {
+                // पूरा सत्र समाप्त
+                pauseTimer();
+                remainingSeconds = 0;
+                updateTimerDisplayOnly();
+                speakHindi('बधाई हो! आपका पूरा योग और प्राणायाम सत्र समाप्त हो गया है। धन्यवाद।', true);
+                showToast('🎉 पूरा अभ्यास सत्र सफलतापूर्वक समाप्त हुआ!');
+                document.getElementById('statusText').textContent = 'सत्र पूर्ण हुआ 🎉';
+            }
+        }
+
+        function prevExercise() {
+            if (currentIndex > 0) {
+                currentIndex--;
+            }
+            remainingSeconds = exercises[currentIndex].duration;
+            renderAll();
+            if (isRunning) {
+                speakHindi(buildAnnouncementText(exercises[currentIndex], currentIndex === 0), true);
+            }
+        }
+
+        function nextExercise() {
+            if (currentIndex < exercises.length - 1) {
+                currentIndex++;
+                remainingSeconds = exercises[currentIndex].duration;
+                renderAll();
+                if (isRunning) {
+                    speakHindi(buildAnnouncementText(exercises[currentIndex], false), true);
+                }
+            } else {
+                showToast('यह अंतिम अभ्यास है।');
+            }
+        }
+
+        function jumpToExercise(index) {
+            if (index < 0 || index >= exercises.length) return;
+            currentIndex = index;
+            remainingSeconds = exercises[currentIndex].duration;
+            renderAll();
+            if (isRunning) {
+                speakHindi(buildAnnouncementText(exercises[currentIndex], currentIndex === 0), true);
+            } else {
+                showToast(`चयनित: ${exercises[currentIndex].name}`);
+            }
+        }
+
+        function resetFullSession() {
+            pauseTimer();
+            currentIndex = 0;
+            if (exercises.length > 0) {
+                remainingSeconds = exercises[0].duration;
+            }
+            renderAll();
+            showToast('🔄 टाइमर शुरुआत से रीसेट कर दिया गया है।');
+        }
+
+        // ==================== UI रेंडरिंग फंक्शन ====================
+        function formatMMSS(sec) {
+            const m = Math.floor(sec / 60);
+            const s = sec % 60;
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        function formatShortHindiTime(sec) {
+            const m = Math.floor(sec / 60);
+            const s = sec % 60;
+            if (m > 0 && s > 0) return `${m} मि. ${s} से.`;
+            if (m > 0) return `${m} मिनट`;
+            return `${s} सेकंड`;
+        }
+
+        function updateTimerControlsUI() {
+            const btn = document.getElementById('startPauseBtn');
+            const icon = document.getElementById('startPauseIcon');
+            const text = document.getElementById('startPauseText');
+            const statusBadge = document.getElementById('statusBadge');
+            const statusText = document.getElementById('statusText');
+
+            if (isRunning) {
+                icon.textContent = '⏸️';
+                text.textContent = 'रोकें (Pause)';
+                btn.className = 'col-span-2 py-3.5 px-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 active:scale-95 text-white font-extrabold text-base sm:text-lg shadow-lg shadow-amber-500/25 flex items-center justify-center gap-2 transition';
+                statusBadge.className = 'inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold mb-3 bg-emerald-100 text-emerald-800';
+                statusText.textContent = 'अभ्यास चल रहा है...';
+            } else {
+                icon.textContent = '▶️';
+                text.textContent = 'शुरू करें';
+                btn.className = 'col-span-2 py-3.5 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-green-700 hover:from-emerald-700 hover:to-green-800 active:scale-95 text-white font-extrabold text-base sm:text-lg shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 transition';
+                statusBadge.className = 'inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold mb-3 bg-amber-100 text-amber-800';
+                statusText.textContent = 'रुका हुआ / तैयार';
+            }
+        }
+
+        function updateTimerDisplayOnly() {
+            if (exercises.length === 0) return;
+            const currentEx = exercises[currentIndex];
+            document.getElementById('timeDisplay').textContent = formatMMSS(remainingSeconds);
+
+            // गोलाकार प्रोग्रेस अपडेट
+            const progressRatio = currentEx.duration > 0 ? (remainingSeconds / currentEx.duration) : 0;
+            const offset = circumference - progressRatio * circumference;
+            ring.style.strokeDashoffset = offset;
+
+            // कुल शेष समय गणना
+            let totalDuration = 0;
+            let totalRemaining = remainingSeconds;
+            exercises.forEach((ex, idx) => {
+                totalDuration += ex.duration;
+                if (idx > currentIndex) {
+                    totalRemaining += ex.duration;
+                }
+            });
+
+            document.getElementById('totalRemainingDisplay').textContent = formatMMSS(totalRemaining);
+            const overallPercent = totalDuration > 0 ? Math.min(100, Math.max(0, ((totalDuration - totalRemaining) / totalDuration) * 100)) : 0;
+            document.getElementById('overallProgressBar').style.width = `${overallPercent}%`;
+        }
+
+        function renderAll() {
+            if (exercises.length === 0) return;
+            if (currentIndex >= exercises.length) currentIndex = 0;
+
+            const currentEx = exercises[currentIndex];
+            const nextEx = exercises[currentIndex + 1];
+
+            document.getElementById('currentStepLabel').textContent = currentIndex + 1;
+            document.getElementById('totalStepsLabel').textContent = exercises.length;
+            document.getElementById('activeExerciseName').textContent = currentEx.name;
+            document.getElementById('activeExercisePromptPreview').textContent = `"${buildAnnouncementText(currentEx, currentIndex === 0)}"`;
+            document.getElementById('exerciseDurationSub').textContent = `निर्धारित: ${formatShortHindiTime(currentEx.duration)}`;
+
+            if (nextEx) {
+                document.getElementById('nextExerciseName').textContent = nextEx.name;
+                document.getElementById('nextExerciseDuration').textContent = formatShortHindiTime(nextEx.duration);
+            } else {
+                document.getElementById('nextExerciseName').textContent = 'सत्र समाप्ति (विश्राम)';
+                document.getElementById('nextExerciseDuration').textContent = 'अंतिम चरण';
+            }
+
+            updateTimerControlsUI();
+            updateTimerDisplayOnly();
+            renderPlaylist();
+            renderSettingsList();
+        }
+
+        function renderPlaylist() {
+            const container = document.getElementById('playlistContainer');
+            container.innerHTML = '';
+
+            let totalSec = 0;
+            exercises.forEach((ex, idx) => {
+                totalSec += ex.duration;
+                const isActive = idx === currentIndex;
+                const isDone = idx < currentIndex;
+
+                const row = document.createElement('div');
+                row.onclick = () => jumpToExercise(idx);
+                row.className = `p-3 rounded-xl border flex items-center justify-between cursor-pointer transition ${
+                    isActive
+                        ? 'bg-amber-50 border-amber-400 shadow-xs'
+                        : isDone
+                            ? 'bg-stone-50 border-stone-200 opacity-70'
+                            : 'bg-white border-stone-200 hover:border-amber-300'
+                }`;
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <span class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-extrabold ${
+                            isActive
+                                ? 'bg-amber-600 text-white'
+                                : isDone
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'bg-stone-100 text-stone-600'
+                        }">
+                            ${isDone ? '✓' : idx + 1}
+                        </span>
+                        <div>
+                            <p class="font-bold text-sm sm:text-base ${isActive ? 'text-amber-900' : 'text-stone-800'}">${ex.name}</p>
+                            ${ex.customSpeech ? `<p class="text-[11px] text-stone-500 line-clamp-1">🗣️ "${ex.customSpeech}"</p>` : ''}
+                        </div>
+                    </div>
+                    <span class="text-xs sm:text-sm font-bold px-2.5 py-1 rounded-lg ${
+                        isActive ? 'bg-amber-200/70 text-amber-900' : 'bg-stone-100 text-stone-600'
+                    }">
+                        ${formatShortHindiTime(ex.duration)}
+                    </span>
+                `;
+                container.appendChild(row);
+            });
+
+            document.getElementById('playlistTotalTimeBadge').textContent = `कुल ${formatShortHindiTime(totalSec)}`;
+        }
+
+        function renderSettingsList() {
+            const container = document.getElementById('settingsListContainer');
+            container.innerHTML = '';
+
+            exercises.forEach((ex, idx) => {
+                const card = document.createElement('div');
+                card.className = 'p-3.5 rounded-2xl border border-stone-200 bg-stone-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+
+                card.innerHTML = `
+                    <div class="flex items-start gap-2.5">
+                        <span class="mt-0.5 w-6 h-6 rounded-lg bg-amber-100 text-amber-800 font-extrabold text-xs flex items-center justify-center shrink-0">
+                            ${idx + 1}
+                        </span>
+                        <div>
+                            <h4 class="font-bold text-stone-900 text-sm sm:text-base">${ex.name}</h4>
+                            <p class="text-xs font-semibold text-emerald-700">समय: ${formatShortHindiTime(ex.duration)}</p>
+                            ${ex.customSpeech ? `<p class="text-xs text-stone-500 mt-0.5">संदेश: "${ex.customSpeech}"</p>` : ''}
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 self-end sm:self-center">
+                        <button onclick="moveExercise(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="ऊपर ले जाएं" class="p-2 rounded-xl bg-white border border-stone-200 hover:bg-stone-100 disabled:opacity-30 text-xs font-bold">↑</button>
+                        <button onclick="moveExercise(${idx}, 1)" ${idx === exercises.length - 1 ? 'disabled' : ''} title="नीचे ले जाएं" class="p-2 rounded-xl bg-white border border-stone-200 hover:bg-stone-100 disabled:opacity-30 text-xs font-bold">↓</button>
+                        <button onclick="openEditModal(${idx})" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">✏️ बदलें</button>
+                        <button onclick="deleteExercise(${idx})" class="p-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold" title="हटाएं">🗑️</button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // ==================== कस्टमाइज़ेशन (Add, Edit, Move, Delete) ====================
+        function handleAddExercise(e) {
+            e.preventDefault();
+            const nameInput = document.getElementById('newExName');
+            const minInput = document.getElementById('newExMin');
+            const secInput = document.getElementById('newExSec');
+            const speechInput = document.getElementById('newExSpeech');
+
+            const name = nameInput.value.trim();
+            const mins = parseInt(minInput.value, 10) || 0;
+            const secs = parseInt(secInput.value, 10) || 0;
+            const totalDuration = mins * 60 + secs;
+
+            if (!name) {
+                showToast('कृपया अभ्यास का नाम लिखें।');
+                return;
+            }
+            if (totalDuration <= 0) {
+                showToast('कृपया कम से कम 1 सेकंड का समय चुनें।');
+                return;
+            }
+
+            exercises.push({
+                id: 'ex-' + Date.now(),
+                name: name,
+                duration: totalDuration,
+                customSpeech: speechInput.value.trim()
+            });
+
+            saveToStorage();
+            renderAll();
+
+            // फॉर्म साफ करें
+            nameInput.value = '';
+            minInput.value = '2';
+            secInput.value = '0';
+            speechInput.value = '';
+
+            showToast(`✅ "${name}" सूची में जोड़ दिया गया है!`);
+        }
+
+        function moveExercise(index, direction) {
+            const newIndex = index + direction;
+            if (newIndex < 0 || newIndex >= exercises.length) return;
+            pauseTimer();
+            const temp = exercises[index];
+            exercises[index] = exercises[newIndex];
+            exercises[newIndex] = temp;
+            currentIndex = 0;
+            remainingSeconds = exercises[0].duration;
+            saveToStorage();
+            renderAll();
+        }
+
+        function deleteExercise(index) {
+            if (exercises.length <= 1) {
+                showToast('सूची में कम से कम एक अभ्यास होना आवश्यक है।');
+                return;
+            }
+            pauseTimer();
+            const removed = exercises.splice(index, 1)[0];
+            currentIndex = 0;
+            remainingSeconds = exercises[0].duration;
+            saveToStorage();
+            renderAll();
+            showToast(`🗑️ "${removed.name}" हटा दिया गया।`);
+        }
+
+        function openEditModal(index) {
+            const ex = exercises[index];
+            document.getElementById('editExIndex').value = index;
+            document.getElementById('editExName').value = ex.name;
+            document.getElementById('editExMin').value = Math.floor(ex.duration / 60);
+            document.getElementById('editExSec').value = ex.duration % 60;
+            document.getElementById('editExSpeech').value = ex.customSpeech || '';
+
+            const modal = document.getElementById('editModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeEditModal() {
+            const modal = document.getElementById('editModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveEditedExercise() {
+            const index = parseInt(document.getElementById('editExIndex').value, 10);
+            const name = document.getElementById('editExName').value.trim();
+            const mins = parseInt(document.getElementById('editExMin').value, 10) || 0;
+            const secs = parseInt(document.getElementById('editExSec').value, 10) || 0;
+            const speech = document.getElementById('editExSpeech').value.trim();
+            const totalDuration = mins * 60 + secs;
+
+            if (!name || totalDuration <= 0) {
+                showToast('कृपया सही नाम और समय दर्ज करें।');
+                return;
+            }
+
+            pauseTimer();
+            exercises[index] = {
+                ...exercises[index],
+                name: name,
+                duration: totalDuration,
+                customSpeech: speech
+            };
+
+            if (currentIndex === index) {
+                remainingSeconds = totalDuration;
+            }
+
+            saveToStorage();
+            renderAll();
+            closeEditModal();
+            showToast('✅ बदलाव सहेज लिए गए हैं।');
+        }
+
+        function resetToDefaultRoutine() {
+            pauseTimer();
+            exercises = JSON.parse(JSON.stringify(DEFAULT_ROUTINE));
+            currentIndex = 0;
+            remainingSeconds = exercises[0].duration;
+            saveToStorage();
+            renderAll();
+            showToast('↺ डिफ़ॉल्ट 30 मिनट का योग रूटीन वापस सेट हो गया है।');
+        }
+
+        // ==================== टैब नेविगेशन और टोस्ट संदेश ====================
+        function switchTab(tab) {
+            const timerSec = document.getElementById('timerSection');
+            const settingsSec = document.getElementById('settingsSection');
+            const tabTimerBtn = document.getElementById('tabTimerBtn');
+            const tabSettingsBtn = document.getElementById('tabSettingsBtn');
+
+            if (tab === 'timer') {
+                timerSec.classList.remove('hidden');
+                settingsSec.classList.add('hidden');
+                tabTimerBtn.className = 'flex-1 py-2 px-3 rounded-xl font-semibold text-sm transition bg-white text-amber-800 shadow-sm';
+                tabSettingsBtn.className = 'flex-1 py-2 px-3 rounded-xl font-semibold text-sm transition bg-amber-800/40 text-white hover:bg-amber-800/60';
+            } else {
+                timerSec.classList.add('hidden');
+                settingsSec.classList.remove('hidden');
+                tabSettingsBtn.className = 'flex-1 py-2 px-3 rounded-xl font-semibold text-sm transition bg-white text-amber-800 shadow-sm';
+                tabTimerBtn.className = 'flex-1 py-2 px-3 rounded-xl font-semibold text-sm transition bg-amber-800/40 text-white hover:bg-amber-800/60';
+            }
+        }
+
+        let toastTimeout = null;
+        function showToast(msg) {
+            const banner = document.getElementById('toastBanner');
+            const msgSpan = document.getElementById('toastMessage');
+            msgSpan.textContent = msg;
+            banner.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                banner.classList.add('hidden');
+            }, 3500);
+        }
+
+        function hideToast() {
+            document.getElementById('toastBanner').classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
